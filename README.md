@@ -1,0 +1,2 @@
+# copybot
+day trading bot

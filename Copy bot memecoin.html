@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy bot memecoin</title>
+<meta name="claude:search" content="Bot di copy-trading per memecoin su Solana in paper trading, cioè con soldi finti. Segue wallet scelti e token appena lanciati, li filtra, dà un punteggio, simula l'acquisto e gestisce l'uscita con take profit, stop loss e trailing stop. Dashboard mobile fucsia con saldo animato, grafico del P&L, funnel a cinque fasi, copy log e trade tape.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--pink:#ff1f8f;--pink2:#e0007a;--deep:#7a0048;--card:rgba(38,4,26,.82);--card2:rgba(255,255,255,.06);--ink:#fff;--mut:rgba(255,255,255,.62);--up:#2ee57a;--upbg:rgba(46,229,122,.16);--dn:#ff5c8a;--dnbg:rgba(255,92,138,.18);--blue:#3d7bff;--orange:#ff8a1f;--purple:#9b5cff;--green:#22d36b;--mag:#ff3fb4;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html{background:#2a0019}
+body{margin:0;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+ background:radial-gradient(120% 60% at 50% 0%,#ff4fb0 0%,var(--pink) 30%,var(--pink2) 55%,var(--deep) 85%,#3a0024 100%) fixed}
+main{max-width:560px;margin:0 auto;padding:0 12px 40px}
+@media(min-width:1000px){main{max-width:1100px}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:99px;border:0;background:rgba(0,0,0,.28);color:#fff;font-weight:700;cursor:pointer;transition:transform .15s,background .2s}
+button:active{transform:scale(.95)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.mono{font-family:var(--mono)}
+/* ticker */
+.tick{overflow:hidden;margin:0 -12px;padding:10px 0 6px;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.tick .tr{display:flex;gap:14px;width:max-content;animation:mq 40s linear infinite}
+.tick span.c{display:inline-flex;gap:6px;align-items:center;font-weight:800;font-size:13px;white-space:nowrap}
+.tick .av{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-weight:900;color:#fff}
+.tick .m{opacity:.75;font-weight:600}
+.pill{display:inline-block;padding:2px 8px;border-radius:7px;font-weight:800;font-size:12px}
+.pu{background:var(--upbg);color:var(--up)}.pd{background:var(--dnbg);color:var(--dn)}
+@keyframes mq{to{transform:translateX(-50%)}}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding-top:4px}
+.sub{color:rgba(255,255,255,.72);font-size:13px;font-weight:600}
+.bal{font-size:clamp(44px,13vw,72px);white-space:nowrap;font-weight:900;letter-spacing:-.04em;line-height:.95;text-shadow:0 4px 30px rgba(120,0,60,.35)}
+.bal small{font-size:.48em;opacity:.7;letter-spacing:-.02em}
+.pnl{display:inline-block;margin-top:8px;background:rgba(20,0,12,.55);color:var(--up);padding:6px 12px;border-radius:10px;font-weight:800;font-size:17px;transition:color .3s}
+.pnl.neg{color:var(--dn)}
+.right{display:grid;gap:6px;justify-items:end;align-content:start}
+.mult{background:rgba(255,255,255,.92);color:var(--pink2);font-weight:900;font-size:22px;padding:4px 12px;border-radius:14px}
+.best{background:rgba(20,0,12,.55);color:var(--up);font-weight:800;padding:3px 10px;border-radius:8px}
+.worst{background:rgba(255,255,255,.22);color:#fff;font-weight:800;padding:3px 10px;border-radius:8px}
+.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;font-size:13px;color:rgba(255,255,255,.75);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--blue);margin-right:5px;vertical-align:middle}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.go{background:#fff;color:var(--pink2)}
+.mode{font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;background:rgba(0,0,0,.28)}
+.mode.live{background:var(--up);color:#06331a}
+.mode.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#06331a;margin-right:6px;animation:pl 1.4s infinite}
+#chart{width:100%;height:clamp(170px,30vh,250px);display:block;margin:6px 0 0;overflow:visible}
+.tl{display:flex;justify-content:space-between;font:12px var(--mono);color:rgba(255,255,255,.65);margin:2px 2px 14px}
+.banner{margin:10px 0;padding:10px 14px;border-radius:14px;background:rgba(20,0,12,.5);font-size:14px;line-height:1.4}
+/* cards */
+.card{background:var(--card);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.08);border-radius:22px;padding:14px 14px 10px;margin-bottom:12px;box-shadow:0 10px 30px rgba(60,0,30,.35)}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+.ch h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em}
+.ch span{font-size:13px;color:var(--mut);font-weight:600}.ch b{color:var(--up)}
+.st{display:grid;grid-template-columns:40px minmax(0,6.2em) minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-radius:14px;transition:background .3s}
+.st.hl{background:var(--card2)}
+.ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.ic svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.st .nm{font-weight:800;font-size:15px;line-height:1.1}.st .nm small{display:block;font-weight:500;color:var(--mut);font-size:12px}
+.st .lt{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st .lt b{color:#fff}
+.cp{font-weight:800;font-size:13px;padding:5px 11px;border-radius:99px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bump{animation:bump .5s}
+@keyframes bump{40%{transform:scale(1.18);filter:brightness(1.5)}}
+@keyframes pl{50%{opacity:.35}}
+.log{max-height:280px;overflow:hidden auto;font-size:13px}
+.log div{display:flex;gap:7px;align-items:baseline;padding:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.log i{flex:none;width:7px;height:7px;border-radius:50%;transform:translateY(-1px)}
+.log time{font:12px var(--mono);color:var(--mut);flex:none}
+.log .a{font-weight:700;flex:none}.log .s{font-weight:800;flex:none}.log .d{color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+.log a{color:inherit;text-decoration:none}
+.new{animation:sl .45s ease-out}
+@keyframes sl{from{opacity:0;transform:translateY(-10px);background:rgba(255,255,255,.12)}}
+.pos{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.07)}
+.pos .sym{font-weight:800}.pos small{display:block;color:var(--mut);font-size:12px}
+.pos button{min-height:36px;padding:0 12px;font-size:13px;background:rgba(255,255,255,.12)}
+.up{color:var(--up)}.dn{color:var(--dn)}
+.tape .bars{display:flex;align-items:center;gap:4px;height:90px;margin-top:6px}
+.tape .bars span{flex:1;display:flex;flex-direction:column;justify-content:center;height:100%;gap:2px}
+.tape .bars em{display:block;border-radius:4px;min-height:3px}
+.tape .bars .u{background:var(--up);box-shadow:0 0 10px rgba(46,229,122,.5)}.tape .bars .d{background:var(--dn)}
+.tape .last{font-size:13px;font-weight:700}
+.tlist{font-size:13px;margin-top:8px}.tlist div{display:flex;gap:8px;padding:3px 0;white-space:nowrap;overflow:hidden}
+details.card summary{cursor:pointer;font-size:20px;font-weight:800;min-height:40px;display:flex;align-items:center;list-style:none}
+.form{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin:10px 0}
+.form label{font-size:12px;color:var(--mut);display:grid;gap:4px;font-weight:600}
+.form .wide{grid-column:1/-1}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3)}
+textarea{min-height:100px;font:14px/1.4 var(--mono)}
+.note{font-size:13px;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+.modal.on{display:flex}.modal>div{background:#3a0626;border-radius:18px;padding:18px;max-width:420px}
+.risk{font-size:12px;color:rgba(255,255,255,.6);margin-top:16px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<div class="tick" aria-hidden="true"><div class="tr" id="tick"></div></div>
+<section class="hero" aria-label="Saldo">
+  <div><div class="sub" id="startTxt">Partito con $1.000 · paper trading</div><div class="bal" id="bal">$0<small>.00</small></div><span class="pnl" id="pnl">+$0.00 (0%)</span></div>
+  <div class="right"><span class="mult" id="mult">1.00×</span><span class="best" id="best">+$0</span><span class="worst" id="worst">-$0</span><span class="sub" id="cw">0 copiati · 0% win</span></div>
+  <div class="meta"><span><span class="dot"></span><span id="cash">liquidi $0</span></span><span class="mode" id="mode">Simulazione</span></div>
+</section>
+<svg id="chart" role="img" aria-label="Andamento del saldo"></svg>
+<div class="tl"><span id="t0">--:--</span><span id="t1">--:--</span></div>
+<div class="ctl"><button id="run" class="go">▶ Avvia</button><button id="tryLive">Prova dati live</button></div>
+<div id="banner" class="banner" hidden></div>
+<div class="cols" style="margin-top:12px">
+<div>
+<section class="card"><div class="ch"><h2>Copy funnel</h2><span id="fh"></span></div><div id="funnel"></div></section>
+<section class="card"><div class="ch"><h2>Posizioni</h2><span id="ph"></span></div><div id="pos"></div></section>
+</div>
+<div>
+<section class="card"><div class="ch"><h2>Copy log</h2><span id="lh"></span></div><div class="log" id="log"></div></section>
+<section class="card tape"><div class="ch"><h2>Trade tape</h2><span class="last" id="lastT"></span></div><div class="bars" id="bars"></div><div class="tlist" id="tape"></div></section>
+</div>
+</div>
+<details class="card" id="setbox">
+<summary>⚙︎ Impostazioni</summary>
+<p class="note">Prezzi veri da DexScreener e controlli on-chain via RPC Solana quando la pagina è online. Gli acquisti sono solo simulati: nessun wallet, nessuna chiave privata.</p>
+<div class="form">
+  <label class="wide">Wallet da copiare (uno per riga, indirizzi Solana)<textarea id="wallets" placeholder="Incolla qui gli indirizzi dei wallet da seguire"></textarea></label>
+  <label class="wide">URL RPC Solana (es. https://mainnet.helius-rpc.com/?api-key=LA_TUA_CHIAVE)<input id="rpc" type="url" autocomplete="off"></label>
+  <label>Segui anche i nuovi lanci<select id="launches"><option value="1">Sì</option><option value="0">No, solo wallet</option></select></label>
+  <label>Saldo iniziale $<input id="start" type="number" min="10" step="10"></label>
+  <label>Importo per trade $<input id="size" type="number" min="1" step="1"></label>
+  <label>Max posizioni aperte<input id="maxOpen" type="number" min="1" max="30"></label>
+  <label>Take profit %<input id="tp" type="number" min="1"></label>
+  <label>Stop loss %<input id="sl" type="number" min="1" max="99"></label>
+  <label>Trailing attivo da +%<input id="trailArm" type="number" min="0"></label>
+  <label>Trailing stop %<input id="trail" type="number" min="1" max="99"></label>
+  <label>Tempo massimo (minuti)<input id="maxHold" type="number" min="1"></label>
+  <label>Slippage simulato %<input id="slip" type="number" min="0" step="0.5"></label>
+  <label>Costo fisso per swap $<input id="fee" type="number" min="0" step="0.05"></label>
+  <label>Liquidità minima $<input id="minLiq" type="number" min="0" step="1000"></label>
+  <label>Età minima (minuti)<input id="minAge" type="number" min="0"></label>
+  <label>Market cap minimo $<input id="minMcap" type="number" min="0" step="1000"></label>
+  <label>Market cap massimo $<input id="maxMcap" type="number" min="0" step="100000"></label>
+  <label>Top 10 holder max %<input id="maxTop" type="number" min="1" max="100"></label>
+  <label>Punteggio minimo Analyst<input id="minScore" type="number" min="0" max="100"></label>
+  <label>Se il controllo on-chain fallisce<select id="strict"><option value="1">Scarta il token</option><option value="0">Lascia passare</option></select></label>
+</div>
+<div class="ctl"><button id="save" class="go">Salva impostazioni</button><button id="reset">Azzera saldo e storico</button></div>
+<p class="note" id="saved"></p>
+</details>
+<p class="risk">Paper trading: i risultati sono simulati e ottimistici. Nella realtà le memecoin hanno slippage più alto, ritardi e rug pull che un filtro non vede sempre, e la maggior parte perde quasi tutto il valore. Niente di questa pagina è un consiglio finanziario.</p>
+</main>
+<div class="modal" id="modal"><div><p id="mText"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button id="mNo">Annulla</button><button id="mYes" class="go">Conferma</button></div></div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='mcb.v1';
+const SKIP=new Set(['So11111111111111111111111111111111111111112','EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v','Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB']);
+const DEF={wallets:'',rpc:'https://api.mainnet-beta.solana.com',launches:'1',start:1000,size:50,maxOpen:5,tp:100,sl:30,trailArm:40,trail:20,maxHold:120,slip:3,fee:0.3,minLiq:15000,minAge:5,minMcap:30000,maxMcap:20000000,maxTop:35,minScore:55,strict:'1'};
+const FIELDS=Object.keys(DEF);
+const fresh=cfg=>({cfg,cash:+cfg.start,startBal:+cfg.start,pos:{},closed:[],log:[],tape:[],eq:[[Date.now(),+cfg.start]],cnt:{scout:0,killed:0,passed:0,copied:0,exits:0},seen:{},sigs:{},buyers:{}});
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.cfg)S=fresh({...DEF});
+S.cfg={...DEF,...S.cfg};
+const hot=window.claude?.hot;
+if(hot?.data?.S)S=hot.data.S;
+hot?.snapshot?.(()=>({S}));
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const C=()=>S.cfg;
+let mode='sim',running=false,timers=[],tab='log',busy=false,queue=[];
+
+/* ---------- formatting ---------- */
+const usd=v=>(v<0?'-':'')+'$'+Math.abs(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sgn=(v,f)=>(v>=0?'+':'')+f(v);
+const pct=v=>(v>=0?'+':'')+v.toFixed(1)+'%';
+const px=v=>v>=1?v.toFixed(4):v.toPrecision(3);
+const hm=t=>new Date(t).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const short=a=>a?a.slice(0,4)+'…'+a.slice(-4):'';
+let logId=S.log[0]?.id||0;
+function log(stage,act,sym,det,link,tone){S.log.unshift({id:++logId,t:Date.now(),stage,act,sym,det,link,tone});S.log.length=Math.min(S.log.length,300);}
+S.tick??={};
+function tick(sym,mcap,ch){if(!sym)return;S.tick[sym]={mcap:+mcap||0,ch:ch==null?null:+ch,t:Date.now()};const k=Object.keys(S.tick);if(k.length>40){k.sort((a,b)=>S.tick[a].t-S.tick[b].t);for(const x of k.slice(0,k.length-40))delete S.tick[x];}}
+/* ---------- live data ---------- */
+async function getJ(url,opt={},ms=10000){const ac=new AbortController();const to=setTimeout(()=>ac.abort(),ms);try{const r=await fetch(url,{...opt,signal:ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(to)}}
+const ds=p=>getJ('https://api.dexscreener.com'+p);
+async function rpc(method,params){const j=await getJ(C().rpc,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});if(j.error)throw new Error(j.error.message||'RPC');return j.result;}
+
+const Live={
+  async launches(){
+    const [a,b]=await Promise.allSettled([ds('/token-profiles/latest/v1'),ds('/token-boosts/latest/v1')]);
+    const out=[];for(const r of [a,b])if(r.status==='fulfilled'&&Array.isArray(r.value))for(const x of r.value)if(x.chainId==='solana'&&x.tokenAddress)out.push(x.tokenAddress);
+    return [...new Set(out)];
+  },
+  async pairs(mints){
+    const res={};
+    for(let i=0;i<mints.length;i+=30){
+      const arr=await ds('/tokens/v1/solana/'+mints.slice(i,i+30).join(','));
+      for(const p of arr||[]){const m=p.baseToken?.address;if(!m)continue;if(!res[m]||(p.liquidity?.usd||0)>(res[m].liquidity?.usd||0))res[m]=p;}
+    }
+    const o={};for(const m in res){const p=res[m];tick(p.baseToken.symbol,p.marketCap||p.fdv||0,p.priceChange?.h1??p.priceChange?.h24);o[m]={sym:p.baseToken.symbol,price:+p.priceUsd||0,liq:p.liquidity?.usd||0,mcap:p.marketCap||p.fdv||0,created:p.pairCreatedAt||0,b5:p.txns?.m5?.buys||0,s5:p.txns?.m5?.sells||0,b1:p.txns?.h1?.buys||0,s1:p.txns?.h1?.sells||0,v5:p.volume?.m5||0,ch5:p.priceChange?.m5,ch1:p.priceChange?.h1,url:p.url,dex:p.dexId};}
+    return o;
+  },
+  async chain(mint){
+    const acc=await rpc('getAccountInfo',[mint,{encoding:'jsonParsed'}]);
+    const info=acc?.value?.data?.parsed?.info;if(!info)throw new Error('mint non leggibile');
+    const supply=+info.supply/10**info.decimals;
+    let top=null;
+    try{const l=await rpc('getTokenLargestAccounts',[mint]);const v=(l?.value||[]).map(x=>+x.uiAmount||0);
+      /* il conto più grande di solito è la pool o la bonding curve: lo escludo */
+      top=supply?v.slice(1,11).reduce((a,b)=>a+b,0)/supply*100:null;}catch(e){}
+    return {mintAuth:info.mintAuthority||null,freezeAuth:info.freezeAuthority||null,top};
+  },
+  async walletEvents(w){
+    const sigs=await rpc('getSignaturesForAddress',[w,{limit:15}]);
+    if(!sigs?.length)return [];
+    const last=S.sigs[w];S.sigs[w]=sigs[0].signature;
+    if(!last)return []; /* prima lettura: segna il punto di partenza, non copia lo storico */
+    const news=[];for(const s of sigs){if(s.signature===last)break;if(!s.err)news.push(s.signature);}
+    const ev=[];
+    for(const sig of news.slice(0,6).reverse()){
+      const tx=await rpc('getTransaction',[sig,{encoding:'jsonParsed',maxSupportedTransactionVersion:0}]);
+      const pre={},post={};
+      for(const b of tx?.meta?.preTokenBalances||[])if(b.owner===w)pre[b.mint]=(pre[b.mint]||0)+(+b.uiTokenAmount.uiAmount||0);
+      for(const b of tx?.meta?.postTokenBalances||[])if(b.owner===w)post[b.mint]=(post[b.mint]||0)+(+b.uiTokenAmount.uiAmount||0);
+      for(const m of new Set([...Object.keys(pre),...Object.keys(post)])){if(SKIP.has(m))continue;const d=(post[m]||0)-(pre[m]||0);if(d>0)ev.push({mint:m,side:'buy',sig});else if(d<0)ev.push({mint:m,side:'sell',sig,all:!(post[m]>0)});}
+    }
+    return ev;
+  }
+};
+
+/* ---------- simulated market (used when live data can't be reached) ---------- */
+const SY=['PEPU','WOOF','GLORB','BONKO','MOODENG2','CATZ','FROGO','DOGWIF','SNEK','RIZZ','GIGA','CHAD','BOBO','NEIRO2','LUNA2','PNUT2','HIPPO','TURBO2','SLERF2','MEW2','ZAZA','KEKW','BRRR','APU','WAGMI','SIGMA','GOAT2','POPCAT2','MOG2','YOLO'];
+const sim={tok:{},wal:['DemoA1','DemoB2','DemoC3','DemoD4'],n:0};
+function simNew(){const m='SIM'+(++sim.n)+Math.random().toString(36).slice(2,8);const r=Math.random();
+  sim.tok[m]={sym:SY[sim.n%SY.length],price:1e-5*(0.3+Math.random()*3),liq:3000+Math.random()*120000,mcap:0,created:Date.now()-Math.random()*90*60000,
+    drift:r<0.55?-0.012:r<0.85?0.004:0.018,vol:0.03+Math.random()*0.05,rugAt:Math.random()<0.25?Date.now()+(1+Math.random()*12)*60000:0,
+    mintAuth:Math.random()<0.15?'X':null,freezeAuth:Math.random()<0.1?'X':null,top:5+Math.random()*55,b5:40,s5:30,b1:300,s1:200,v5:5000};sim.tok[m].mcap=sim.tok[m].price*1e10;return m;}
+function simStep(){for(const m in sim.tok){const t=sim.tok[m];
+  if(t.rugAt&&Date.now()>t.rugAt){t.liq*=0.05;t.price*=0.08;t.rugAt=0;t.drift=-0.02;}
+  const g=t.drift+t.vol*(Math.random()*2-1)*1.6;t.price*=Math.exp(g);t.mcap=t.price*1e10;t.liq*=1+g*0.3;
+  t.b5=Math.round(20+Math.random()*80*(1+t.drift*40));t.s5=Math.round(20+Math.random()*60);t.b1=t.b5*10;t.s1=t.s5*10;t.v5=t.liq*(0.02+Math.random()*0.3);}}
+const Sim={
+  async launches(){const out=[];if(Math.random()<0.8)out.push(simNew());if(Math.random()<0.4)out.push(simNew());return out;},
+  async pairs(mints){simStep();const o={};for(const m of mints){const t=sim.tok[m];if(t)tick(t.sym,t.mcap,t.drift*900+Math.random()*20);if(t)o[m]={...t,ch5:t.drift*300,ch1:t.drift*900+Math.random()*20,url:''};}return o;},
+  async chain(m){const t=sim.tok[m];if(!t)throw new Error('sconosciuto');return {mintAuth:t.mintAuth,freezeAuth:t.freezeAuth,top:t.top};},
+  async walletEvents(w){const ev=[];if(Math.random()<0.18){const ks=Object.keys(sim.tok);const m=Math.random()<0.5&&ks.length?ks[Math.floor(Math.random()*ks.length)]:simNew();ev.push({mint:m,side:'buy',sig:''});}
+    for(const m in S.pos)if(S.pos[m].wallet===w&&Math.random()<0.04)ev.push({mint:m,side:'sell',sig:'',all:true});return ev;}
+};
+const D=()=>mode==='live'?Live:Sim;
+const walletList=()=>mode==='live'?C().wallets.split(/\s+/).map(s=>s.trim()).filter(s=>/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s)).slice(0,15):sim.wal;
+
+/* ---------- pipeline ---------- */
+async function scout(){
+  const d=D();
+  if(C().launches==='1'){try{for(const m of await d.launches())enqueue(m,'lancio')}catch(e){log('Scout','errore','','feed lanci non raggiungibile: '+e.message)}}
+  for(const w of walletList()){
+    try{for(const e of await d.walletEvents(w)){
+      if(e.side==='buy'){(S.buyers[e.mint]??={})[w]=Date.now();enqueue(e.mint,'wallet',w);}
+      else if(S.pos[e.mint]&&S.pos[e.mint].wallet===w&&e.all){S.pos[e.mint].exitFlag='il wallet copiato ha venduto';}
+    }}catch(e){log('Scout','errore','','wallet '+short(w)+': '+e.message)}
+  }
+  processQueue();
+}
+function enqueue(mint,src,wallet){
+  if(S.pos[mint])return;
+  const last=S.seen[mint];
+  if(last&&Date.now()-last<(src==='wallet'?5:60)*60000)return;
+  S.seen[mint]=Date.now();S.cnt.scout++;
+  queue.push({mint,src,wallet});
+  log('Scout','trovato',short(mint),src==='wallet'?'comprato da '+short(wallet):'nuovo lancio');
+}
+async function processQueue(){
+  if(busy||!queue.length)return;busy=true;
+  try{
+    const batch=queue.splice(0,15);
+    let pairs={};try{pairs=await D().pairs(batch.map(b=>b.mint))}catch(e){log('Filter','errore','','prezzi non disponibili: '+e.message);queue.unshift(...batch);return;}
+    for(const c of batch)await judge(c,pairs[c.mint]);
+  }finally{busy=false;render();save();}
+}
+function kill(c,p,why){S.cnt.killed++;log('Filter','scartato',p?.sym||short(c.mint),why,p?.url);}
+async function judge(c,p){
+  const k=C();
+  if(!p||!p.price)return kill(c,p,'nessuna coppia di trading trovata');
+  const age=(Date.now()-p.created)/60000;
+  if(p.liq<+k.minLiq)return kill(c,p,'liquidità troppo bassa ('+usd(p.liq)+')');
+  if(p.created&&age<+k.minAge)return kill(c,p,'troppo nuovo ('+age.toFixed(0)+' min)');
+  if(p.mcap&&p.mcap<+k.minMcap)return kill(c,p,'market cap troppo bassa');
+  if(p.mcap>+k.maxMcap)return kill(c,p,'market cap troppo alta');
+  if(p.b1+p.b5>10&&p.s1+p.s5===0)return kill(c,p,'nessuno riesce a vendere (possibile honeypot)');
+  let ch;try{ch=await D().chain(c.mint)}catch(e){if(k.strict==='1')return kill(c,p,'controllo on-chain non riuscito');ch={};}
+  if(ch.mintAuth)return kill(c,p,'mint authority non revocata');
+  if(ch.freezeAuth)return kill(c,p,'freeze authority non revocata');
+  if(ch.top!=null&&ch.top>+k.maxTop)return kill(c,p,'top 10 holder hanno il '+ch.top.toFixed(0)+'%');
+  /* Analyst */
+  p.b5||=0;p.s5||=0;p.b1||=0;p.s1||=0;p.v5||=0;
+  const tot5=p.b5+p.s5,ratio=tot5?p.b5/tot5:0.5;
+  const nb=Object.values(S.buyers[c.mint]||{}).filter(t=>Date.now()-t<30*60000).length;
+  const mom=p.ch1??p.ch5??0;
+  const parts={press:Math.max(0,Math.min(25,(ratio-0.5)*100)),act:Math.min(20,p.v5/Math.max(p.liq,1)*200),
+    mom:mom<0||mom>300?0:Math.min(20,mom/5),liq:Math.max(0,Math.min(15,(Math.log10(p.liq)-4)*15)),
+    smart:nb?Math.min(30,10+nb*10):0,flow:Math.min(10,(p.b1+p.s1)/50)};
+  const score=Math.round(Object.values(parts).reduce((a,b)=>a+b,0));
+  if(score<+k.minScore){S.cnt.killed++;log('Analyst','bocciato',p.sym,'punteggio '+score+'/100'+(nb?' · '+nb+' wallet':''),p.url);return;}
+  S.cnt.passed++;log('Analyst','promosso',p.sym,'punteggio '+score+'/100'+(nb?' · '+nb+' wallet smart':''),p.url);
+  snipe(c,p,score);
+}
+function snipe(c,p,score){
+  const k=C(),size=+k.size;
+  if(Object.keys(S.pos).length>=+k.maxOpen){log('Sniper','saltato',p.sym,'già '+k.maxOpen+' posizioni aperte');return;}
+  if(S.cash<size){log('Sniper','saltato',p.sym,'saldo insufficiente');return;}
+  const entry=p.price*(1+k.slip/100),qty=(size-k.fee)/entry;
+  S.cash-=size;S.cnt.copied++;
+  S.pos[c.mint]={mint:c.mint,sym:p.sym,entry,qty,cost:size,peak:p.price,last:p.price,liq0:p.liq,liq:p.liq,t:Date.now(),src:c.src,wallet:c.wallet,score,url:p.url};
+  S.tape.unshift({t:Date.now(),side:'BUY',sym:p.sym,price:entry,amt:size,url:p.url});
+  log('Sniper','copiato',p.sym,usd(size)+' a $'+px(entry)+(c.wallet?' · da '+short(c.wallet):''),p.url);
+}
+function closePos(m,price,why,extraSlip=0){
+  const ps=S.pos[m],k=C();if(!ps)return;
+  const out=Math.max(0,ps.qty*price*(1-(+k.slip+extraSlip)/100)-k.fee);
+  const pnl=out-ps.cost;S.cash+=out;S.cnt.exits++;delete S.pos[m];
+  S.closed.push({sym:ps.sym,pnl,pct:pnl/ps.cost*100,t:Date.now()});
+  S.tape.unshift({t:Date.now(),side:'SELL',sym:ps.sym,price,amt:out,pnl,url:ps.url});
+  S.tape.length=Math.min(S.tape.length,300);
+  log('Guard',why,ps.sym,sgn(pnl,usd)+' ('+pct(pnl/ps.cost*100)+')',ps.url,pnl>=0?'up':'dn');
+}
+async function guard(){
+  const ms=Object.keys(S.pos);
+  if(ms.length){
+    let pr={};try{pr=await D().pairs(ms)}catch(e){log('Guard','errore','','prezzi non aggiornati: '+e.message);}
+    const k=C();
+    for(const m of ms){const ps=S.pos[m],p=pr[m];if(!p||!p.price){if(ps.exitFlag)closePos(m,ps.last,ps.exitFlag);continue;}
+      ps.last=p.price;ps.liq=p.liq;ps.peak=Math.max(ps.peak,p.price);
+      const g=p.price/ps.entry-1;
+      if(ps.exitFlag)closePos(m,p.price,ps.exitFlag);
+      else if(p.liq<ps.liq0*0.5)closePos(m,p.price,'liquidità crollata, possibile rug',25);
+      else if(g>=k.tp/100)closePos(m,p.price,'take profit');
+      else if(g<=-k.sl/100)closePos(m,p.price,'stop loss');
+      else if(ps.peak/ps.entry-1>=k.trailArm/100&&p.price<=ps.peak*(1-k.trail/100))closePos(m,p.price,'trailing stop');
+      else if(Date.now()-ps.t>k.maxHold*60000)closePos(m,p.price,'tempo massimo');
+    }
+  }
+  S.eq.push([Date.now(),equity()]);if(S.eq.length>600)S.eq.splice(1,S.eq.length-600);
+  render();save();
+}
+const posVal=ps=>ps.qty*ps.last*(1-C().slip/100);
+const equity=()=>S.cash+Object.values(S.pos).reduce((a,p)=>a+posVal(p),0);
+
+
+/* ---------- render ---------- */
+const STG=[['Scout','segue i wallet','#3d7bff','<circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/>','segnali'],
+ ['Filter','regole rigide','#ff8a1f','<path d="M4 5h16l-6 8v6l-4-2v-4z"/>','scartati'],
+ ['Analyst','controlli a fondo','#9b5cff','<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>','promossi'],
+ ['Sniper','copia i wallet','#22d36b','<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>','copiati'],
+ ['Guard','stop da regole','#ff3fb4','<path d="M4 17a8 8 0 1 1 16 0"/><path d="m12 17 4-5"/>','uscite']];
+const SCOL={Scout:'#6f9bff',Filter:'#ffa24a',Analyst:'#b48cff',Sniper:'#2ee57a',Guard:'#ff6fc4'};
+const kfmt=v=>v>=1e6?(v/1e6).toFixed(2)+'M':v>=1e3?(v/1e3).toFixed(v>=1e4?0:1)+'K':String(Math.round(v));
+const mon=v=>'$'+kfmt(Math.abs(v));
+const lk=(u,t)=>u&&/^https:\/\/dexscreener\.com\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:t;
+let shownBal=null,raf=0,prevCnt={},seenLog=logId,tickSig='';
+function balHTML(v){const s=Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).split('.');return (v<0?'-':'')+'$'+s[0]+'<small>.'+s[1]+'</small>';}
+function animBal(target){cancelAnimationFrame(raf);const from=shownBal??target,t0=performance.now(),dur=window.matchMedia?.('(prefers-reduced-motion:reduce)').matches?0:900;
+  const stepf=now=>{const k=dur?Math.max(0,Math.min(1,(now-t0)/dur)):1,e=1-(1-k)**3;shownBal=from+(target-from)*e;$('bal').innerHTML=balHTML(shownBal);if(k<1)raf=requestAnimationFrame(stepf);};raf=requestAnimationFrame(stepf);clearTimeout(animBal.t);animBal.t=setTimeout(()=>{shownBal=target;$('bal').innerHTML=balHTML(target);},dur+150);}
+function render(){
+  const eq=equity(),pnl=eq-S.startBal,n=Object.keys(S.pos).length,cl=S.closed;
+  animBal(eq);
+  $('startTxt').textContent='Partito con '+usd(S.startBal)+' · '+(running?'in corsa':'in pausa');
+  const pe=$('pnl');pe.textContent=sgn(pnl,usd)+' ('+pct(pnl/S.startBal*100)+')';pe.classList.toggle('neg',pnl<0);
+  $('mult').textContent=(eq/S.startBal).toFixed(2)+'×';
+  const best=cl.length?Math.max(...cl.map(x=>x.pnl)):0,worst=cl.length?Math.min(...cl.map(x=>x.pnl)):0;
+  $('best').textContent=sgn(Math.max(0,best),usd);$('worst').textContent='-'+usd(Math.abs(Math.min(0,worst)));
+  $('cw').textContent=S.cnt.copied+' copiati · '+(cl.length?Math.round(cl.filter(x=>x.pnl>0).length/cl.length*100):0)+'% win';
+  $('cash').textContent='liquidi '+usd(S.cash)+' · '+n+' aperte';
+  /* ticker */
+  const tk=Object.entries(S.tick).sort((a,b)=>b[1].t-a[1].t).slice(0,14);
+  const sig=tk.map(([s,v])=>s+v.mcap.toFixed(0)).join();
+  if(sig!==tickSig){tickSig=sig;const hue=s=>[...s].reduce((a,c)=>a+c.charCodeAt(0)*7,0)%360;
+    const one=tk.map(([s,v])=>`<span class="c"><span class="av" style="background:hsl(${hue(s)} 70% 45%)">${esc(s.slice(0,1))}</span>${esc(s)} <span class="m">${mon(v.mcap)}</span>${v.ch==null?'':`<span class="pill ${v.ch>=0?'pu':'pd'}">${esc(pct(v.ch))}</span>`}</span>`).join('');
+    $('tick').innerHTML=one?one+one:'<span class="c"><span class="m">In attesa dei primi token…</span></span>';}
+  /* funnel */
+  const c=S.cnt,vals=[c.scout,c.killed,c.passed,c.copied,c.exits];
+  const lastBy=st=>S.log.find(l=>l.stage===st&&l.sym);
+  const losses=cl.filter(x=>x.pnl<0).reduce((a,x)=>Math.min(a,x.pnl),0);
+  $('fh').innerHTML=`${kfmt(c.scout)} segnali · <b>${c.copied} copiati</b>`;
+  $('funnel').innerHTML=STG.map(([nm,sub,col,ic,lab],i)=>{const l=lastBy(nm);const v=vals[i];
+    const pillTxt=nm==='Guard'?(losses<0?'max perdita '+usd(losses):v+' '+lab):kfmt(v)+' '+lab;
+    const pc=nm==='Scout'?'background:rgba(61,123,255,.22);color:#8fb0ff':nm==='Filter'?'background:var(--dnbg);color:var(--dn)':nm==='Analyst'?'background:rgba(155,92,255,.22);color:#c4a4ff':nm==='Sniper'?'background:var(--upbg);color:var(--up)':'background:rgba(255,63,180,.2);color:#ff8fd2';
+    const bump=prevCnt[nm]!=null&&prevCnt[nm]!==v?' bump':'';prevCnt[nm]=v;
+    return `<div class="st${l&&Date.now()-l.t<4000?' hl':''}"><span class="ic" style="background:${col}"><svg viewBox="0 0 24 24">${ic}</svg></span><div class="nm">${nm}<small>${sub}</small></div><div class="lt">${l?`<b>$${esc(l.sym)}</b> ${esc(l.det||l.act)}`:''}</div><span class="cp${bump}" style="${pc}">${esc(pillTxt)}</span></div>`}).join('');
+  /* positions */
+  $('ph').textContent=n+' / '+C().maxOpen;
+  $('pos').innerHTML=n?Object.values(S.pos).map(p=>{const g=(posVal(p)-p.cost)/p.cost*100;return `<div class="pos"><div><span class="sym">$${esc(p.sym)}</span><small>entrata $${esc(px(p.entry))} · ora $${esc(px(p.last))} · ${p.src==='wallet'?'da '+esc(short(p.wallet)):'lancio'}</small></div><span class="pill ${g>=0?'pu':'pd'}">${pct(g)}</span><button data-close="${esc(p.mint)}">Vendi</button></div>`}).join(''):'<p class="note">Nessuna posizione aperta. Lo Sniper entra quando un token passa tutti i controlli.</p>';
+  /* log */
+  $('lh').textContent=kfmt(c.killed)+' scartati';
+  $('log').innerHTML=S.log.slice(0,80).map(l=>{const col=l.tone==='up'?'#2ee57a':l.tone==='dn'?'#ff5c8a':SCOL[l.stage]||'#fff';
+    const txt=l.text!=null?`<span class="d">${esc(l.text)}</span>`:`<span class="a" style="color:${col}">${esc(l.stage)} ${esc(l.act)}</span>${l.sym?` <span class="s">${lk(l.link,'$'+esc(l.sym))}</span>`:''}${l.det?` <span class="d">· ${esc(l.det)}</span>`:''}`;
+    return `<div class="${(l.id||0)>seenLog?'new':''}"><i style="background:${col}"></i><time>${hm(l.t)}</time>${txt}</div>`}).join('')||'<p class="note">Premi Avvia e il bot inizia a cercare.</p>';
+  seenLog=logId;
+  /* tape */
+  const tr=S.closed.slice(-28),mx=Math.max(10,...tr.map(x=>Math.abs(x.pct)));
+  $('bars').innerHTML=tr.length?tr.map(x=>{const h=Math.max(4,Math.abs(x.pct)/mx*48);return `<span title="${esc(x.sym)} ${esc(pct(x.pct))}">${x.pnl>=0?`<em class="u" style="height:${h}%;margin-top:auto"></em><em style="height:50%"></em>`:`<em style="height:50%"></em><em class="d" style="height:${h}%;margin-bottom:auto"></em>`}</span>`}).join(''):'<p class="note">Le operazioni chiuse appariranno qui come barre verdi e rosa.</p>';
+  const lt=S.tape[0];$('lastT').innerHTML=lt?`$${esc(lt.sym)} <span class="${lt.pnl==null?'':lt.pnl>=0?'up':'dn'}">${lt.pnl==null?'comprato':esc(sgn(lt.pnl,usd))}</span>`:'';
+  $('tape').innerHTML=S.tape.slice(0,8).map(x=>`<div><time class="mono note">${hm(x.t)}</time><b class="${x.side==='BUY'?'':x.pnl>=0?'up':'dn'}">${x.side==='BUY'?'Compra':'Vende'}</b> ${lk(x.url,'$'+esc(x.sym))} <span class="note">${usd(x.amt)}${x.pnl!=null?' · ':''}</span>${x.pnl!=null?`<span class="${x.pnl>=0?'up':'dn'}">${esc(sgn(x.pnl,usd))}</span>`:''}</div>`).join('');
+  draw();
+}
+function draw(){
+  const sv=$('chart'),W=sv.clientWidth||340,H=sv.clientHeight||200,pts=S.eq;if(pts.length<2){sv.innerHTML='';return;}
+  const t0=pts[0][0],t1=pts[pts.length-1][0],vs=pts.map(p=>p[1]);let lo=Math.min(...vs,S.startBal),hi=Math.max(...vs,S.startBal);if(hi-lo<1){hi+=1;lo-=1;}
+  const X=t=>(t-t0)/Math.max(1,t1-t0)*(W-20)+6,Y=v=>H-10-(v-lo)/(hi-lo)*(H-34);
+  const d=pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('');
+  const step=Math.max(1,Math.ceil(pts.length/36));
+  const dots=pts.filter((_,i)=>i%step===0).map(p=>`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3.6" fill="${p[1]>=S.startBal?'#2ee57a':'#ff9ac6'}" stroke="#fff" stroke-width="1.2"/>`).join('');
+  const lx=X(t1),ly=Y(vs[vs.length-1]),yb=Y(S.startBal);
+  sv.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  sv.innerHTML=`<defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="gl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+  <line x1="0" x2="${W}" y1="${yb}" y2="${yb}" stroke="#fff" stroke-opacity=".4" stroke-dasharray="3 5"/>
+  <path d="${d} L${lx} ${H} L${X(t0)} ${H}Z" fill="url(#gf)"/>
+  <path d="${d}" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" filter="url(#gl)"/>${dots}
+  <circle cx="${lx}" cy="${ly}" r="6" fill="none" stroke="#fff" stroke-width="2"><animate attributeName="r" values="6;14;6" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0;1" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="${lx}" cy="${ly}" r="5.5" fill="#fff"/>`;
+  const f=t=>new Date(t).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});$('t0').textContent=f(t0);$('t1').textContent=f(t1);
+}
+const ro=new ResizeObserver(draw);ro.observe($('chart'));
+
+/* ---------- mode & control ---------- */
+function setMode(m,msg){mode=m;const b=$('mode');b.className='mode'+(m==='live'?' live':'');b.textContent=m==='live'?'Dati live':'Mercato simulato';
+  const bn=$('banner');bn.hidden=!msg;bn.textContent=msg||'';}
+async function probe(){
+  try{await getJ('https://api.dexscreener.com/token-profiles/latest/v1',{},6000);}
+  catch(e){setMode('sim','Qui dentro la pagina non può collegarsi a internet, quindi il bot gira su un mercato simulato: token, prezzi e wallet sono inventati. Per i dati veri apri la versione online (vedi istruzioni).');return false;}
+  let rpcOk=true;try{await rpc('getSlot',[])}catch(e){rpcOk=false;}
+  setMode('live',rpcOk?(walletList().length?'':'Dati live attivi. Aggiungi nelle impostazioni i wallet da copiare: per ora il bot segue solo i nuovi lanci.'):'Prezzi live attivi, ma l\'RPC Solana non risponde: controlli on-chain e copia dei wallet non funzionano. Inserisci un URL RPC (per esempio Helius) nelle impostazioni.');
+  return true;
+}
+function start(){if(running)return;running=true;S.sigs={};$('run').textContent='❚❚ Pausa';log('Scout','avviato','',mode==='live'?'dati live, soldi finti':'mercato simulato');
+  const sp=mode==='live'?20000:3500,gp=mode==='live'?8000:2000;
+  scout();timers=[setInterval(scout,sp),setInterval(guard,gp)];render();}
+function stop(){running=false;$('run').textContent='▶ Avvia';timers.forEach(clearInterval);timers=[];log('Scout','in pausa','','');render();save();}
+function ask(text,yes){$('mText').textContent=text;$('modal').classList.add('on');$('mYes').onclick=()=>{$('modal').classList.remove('on');yes();};}
+$('mNo').onclick=()=>$('modal').classList.remove('on');
+$('run').onclick=()=>running?stop():start();
+$('tryLive').onclick=async()=>{const was=running;if(was)stop();$('banner').hidden=false;$('banner').textContent='Provo a collegarmi…';await probe();if(was)start();};
+$('pos').onclick=e=>{const m=e.target.dataset?.close;if(m&&S.pos[m]){closePos(m,S.pos[m].last,'venduto a mano');render();save();}};
+function fillForm(){for(const f of FIELDS)$(f).value=S.cfg[f];}
+$('save').onclick=()=>{for(const f of FIELDS){const el=$(f);S.cfg[f]=el.type==='number'?(el.value===''?DEF[f]:+el.value):el.value.trim();}
+  if(!/^https:\/\//.test(S.cfg.rpc))S.cfg.rpc=DEF.rpc;save();$('saved').textContent='Salvate alle '+hm(Date.now())+'.';if(mode==='live')probe();render();};
+$('reset').onclick=()=>ask('Azzero saldo, posizioni e storico e riparto da '+usd(+$('start').value||S.cfg.start)+'? Le impostazioni restano.',()=>{const was=running;if(was)stop();const cfg={...S.cfg,start:+$('start').value||S.cfg.start};S=fresh(cfg);S.tick={};shownBal=null;save();render();if(was)start();});
+
+fillForm();render();probe().then(()=>{if(!running)start();});
+}
+</script>
+</body>
+</html>
